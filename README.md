@@ -38,7 +38,7 @@ Der Push aufs gesperrte Handy läuft über [ntfy.sh](https://ntfy.sh). Der koste
 
 ## Live-Daten
 
-GitHub Pages liefert nur Dateien aus. Die Spielstände laufen deshalb über drei öffentliche MQTT-Broker gleichzeitig. Einer reicht, damit alles funktioniert. Eine Garantie geben die Betreiber nicht. Für ein großes Fest lohnt sich ein eigener Zugang, etwa der kostenlose Tarif von HiveMQ Cloud, einzutragen in `config.js`.
+GitHub Pages liefert nur Dateien aus. Die Spielstände laufen deshalb über zwei öffentliche MQTT-Broker gleichzeitig (HiveMQ und EMQX). Einer reicht, damit alles funktioniert. Eine Garantie geben die Betreiber nicht. Für ein großes Fest lohnt sich ein eigener Zugang, etwa der kostenlose Tarif von HiveMQ Cloud, einzutragen in `config.js`.
 
 - Alles ist mit einem Schlüssel aus dem Turniercode verschlüsselt. Wer den Code hat, kann mitlesen.
 - Nur der Host kann den Spielstand ändern, jede Nachricht ist signiert.

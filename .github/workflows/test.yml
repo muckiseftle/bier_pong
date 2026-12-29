@@ -1,0 +1,38 @@
+name: Test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - run: npm install && npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y mosquitto && (mosquitto -c tests/mosquitto.conf -d) && sleep 1
+      - name: Turnierabend über einen lokalen Broker
+        run: npm run e2e
+        env: { BROKERS: 'ws://localhost:9001' }
+
+  # Sagt, ob die öffentlichen Broker aus config.js gerade mitspielen.
+  # Deren Ausfall ist kein Fehler im Code, deshalb blockiert er nichts.
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install && npx playwright install --with-deps chromium
+      - name: Jeder Broker einzeln
+        run: node tests/brokers.mjs
+      - name: Turnierabend über die öffentlichen Broker
+        if: always()
+        run: npm run e2e

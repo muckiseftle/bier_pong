@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Letzter Becher – Brand Board</title>
+<meta name="theme-color" content="#FFFCF3">
+<link rel="icon" href="../img/logo.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: Unbounded; src: url(../fonts/unbounded.woff2) format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: Figtree; src: url(../fonts/figtree.woff2) format('woff2'); font-weight: 300 900; font-display: swap; }
+:root { --helles: #FFC93C; --bernstein: #A65A05; --schaum: #FFFCF3; --malz: #341A05; --hopfen: #1E6B37; --head: Unbounded, 'Arial Black', system-ui, sans-serif; --pad: max(20px, 4vw); }
+* { box-sizing: border-box; } body { margin: 0; background: var(--schaum); color: var(--malz); font: 500 17px/1.45 Figtree, system-ui, 'Segoe UI', sans-serif; overflow-x: hidden; }
+h1, h2, h3, p, ul, dl, dd, figure { margin: 0; padding: 0; } ul { list-style: none; } svg { display: block; }
+h1, h2, .word { font-family: var(--head); font-weight: 900; letter-spacing: -.035em; line-height: .96; } h2 { font-size: clamp(1.5rem, 3.4vw, 2.3rem); font-weight: 800; }
+section { padding: clamp(44px, 7vw, 96px) var(--pad); display: grid; gap: clamp(24px, 3vw, 40px); } section > * { width: 100%; max-width: 1280px; margin-inline: auto; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); } .tile { border-radius: 28px; padding: 28px; display: grid; gap: 14px; align-content: space-between; min-width: 0; } figcaption { font-size: .95rem; }
+.beer { background: linear-gradient(#FFDD70, var(--helles) 45%, #F9BC30); } .malt { background: var(--malz); color: var(--schaum); } .tint { background: color-mix(in srgb, var(--helles) 26%, var(--schaum)); }
+.ring { fill: none; stroke: currentColor; stroke-width: 2.4; } .full { fill: var(--fill, currentColor); stroke: currentColor; stroke-width: 2.4; }
+
+.cover { min-height: 74vh; align-content: end; padding-top: 110px; position: relative; overflow: hidden; } .cover h1 { font-size: clamp(3.4rem, 13.4vw, 11rem); } .cover p { font-size: clamp(1.1rem, 1.8vw, 1.45rem); max-width: 34em; margin-left: max(0px, (100% - 1280px) / 2); } .foam { position: absolute; top: 0; left: 0; width: 100%; max-width: none; height: 70px; fill: var(--schaum); }
+
+.logos .tile { min-height: 240px; place-items: center; align-content: center; } .logos svg { width: 116px; } .lockup { display: flex; align-items: center; gap: 18px; font-size: 1.7rem; } .lockup svg { width: 62px; flex: none; } .small { display: flex; align-items: center; gap: 26px; } .small svg { width: auto; }
+.concepts .tile { grid-template-rows: 130px auto; } .concepts .draw { display: flex; align-items: center; justify-content: space-between; gap: 18px; } .concepts .draw > svg:first-child { height: 104px; width: auto; max-width: 70%; } .concepts .draw > svg:last-child { width: 24px; height: 24px; } .concepts .word { font-size: 1.75rem; } .chosen { outline: 4px solid var(--malz); }
+
+.colors { display: grid; border-radius: 32px; overflow: hidden; grid-template-columns: 5fr 3fr 2fr 1fr 1fr; } .colors div { min-height: 330px; padding: 24px; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; } .colors b { font: 800 1.15rem/1.2 var(--head); letter-spacing: -.02em; } .colors .narrow { padding: 24px 14px; } .colors .narrow b, .colors .narrow span { writing-mode: vertical-rl; rotate: 180deg; } .colors .narrow { flex-direction: row; align-items: flex-end; justify-content: flex-start; }
+.type { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); } .specimen { font-size: clamp(3rem, 7vw, 5.6rem); line-height: 1; overflow-wrap: anywhere; } .specimen.text { font-weight: 600; letter-spacing: -.02em; }
+
+.mock { grid-template-columns: repeat(12, 1fr); } .mock > * { grid-column: span 12; min-width: 0; } .browser { border-radius: 28px; overflow: hidden; position: relative; min-height: 420px; padding: 96px clamp(24px, 5vw, 64px) 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: center; } .browser .foam { height: 58px; } .browser .word { font-size: clamp(2.7rem, 6vw, 5rem); } .browser .cta { display: inline-flex; align-items: center; min-height: 60px; padding: 0 34px; border-radius: 30px; background: var(--malz); color: var(--schaum); font-weight: 700; margin-top: 22px; } .browser .rack { width: min(100%, 320px); margin: auto; }
+.card { aspect-ratio: 85 / 55; border-radius: 20px; padding: 8%; display: flex; flex-direction: column; justify-content: space-between; } .card svg { width: 25%; } .card .word { font-size: clamp(1.5rem, 3vw, 2.1rem); } .social { aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; max-width: 300px; width: 100%; margin: auto; } .social svg { width: 58%; }
+.dont { display: grid; gap: 14px; font-size: clamp(1.15rem, 2vw, 1.5rem); font-weight: 600; } footer { padding: 28px var(--pad) 40px; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: .92rem; } a { color: inherit; font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; }
+@media (min-width: 1100px) { .logos { grid-template-columns: repeat(5, 1fr); } .lockup { font-size: 1.25rem; gap: 12px; } .lockup svg { width: 48px; } .logos .tile { padding: 20px; } }
+@media (min-width: 760px) { .browser { grid-template-columns: 1.2fr 1fr; } .mock .browser { grid-column: span 12; } .mock .card { grid-column: span 4; } .mock .circle { grid-column: span 4; } }
+@media (max-width: 759px) { .colors { grid-template-columns: 1fr; } .colors div, .colors .narrow { min-height: 104px; padding: 18px 22px; flex-direction: column; align-items: flex-start; justify-content: flex-end; } .colors div:first-child { min-height: 220px; } .colors .narrow b, .colors .narrow span { writing-mode: initial; rotate: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="mark" viewBox="0 0 24 24"><circle class="ring" cx="6.2" cy="7" r="4"/><circle class="ring" cx="17.8" cy="7" r="4"/><circle class="full" cx="12" cy="17" r="4.9"/></symbol>
+  <symbol id="cup" viewBox="0 0 24 24"><path class="ring" stroke-linejoin="round" d="M5 9 7 21.5H17L19 9"/><path fill="currentColor" d="M3 9.6C2 5.6 5.6 4.6 7 5.6 8 2.6 12.4 2 13.6 4.4 16 2.8 18.4 4 18.2 5.6 21 5.4 22 8 21 9.6Z"/></symbol>
+  <symbol id="tree" viewBox="0 0 24 24"><path class="ring" stroke-linecap="round" d="M2.5 5H7Q9.5 5 9.5 7.5V16.5Q9.5 19 7 19H2.5M9.5 12H12"/><circle class="full" cx="17" cy="12" r="4.6"/></symbol>
+  <symbol id="lb" viewBox="0 0 24 24"><path fill="currentColor" d="M3 3H8V16H13V21H3Z"/><circle class="full" cx="17" cy="8" r="4.2"/></symbol>
+</defs></svg>
+
+<section class="beer cover"><svg class="foam" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H400V26C372 50 344 50 312 30S250 14 214 38S140 60 104 36S36 22 0 44Z"/></svg>
+  <h1>Letzter Becher</h1><p>Für alle, die auf Partys Bier-Pong spielen, ist Letzter Becher der Turnierleiter, der nach dem Start alles selbst regelt.</p></section>
+
+<section><h2>Logo</h2><div class="grid logos">
+  <figure class="tile beer" style="--fill:var(--schaum)"><svg viewBox="0 0 24 24" role="img" aria-label="Logo auf Gold"><use href="#mark"/></svg></figure>
+  <figure class="tile malt" style="--fill:var(--helles)"><svg viewBox="0 0 24 24" role="img" aria-label="Logo invertiert"><use href="#mark"/></svg></figure>
+  <figure class="tile tint"><svg viewBox="0 0 24 24" role="img" aria-label="Logo einfarbig"><use href="#mark"/></svg></figure>
+  <figure class="tile beer" style="--fill:var(--schaum)"><div class="lockup"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#mark"/></svg><span class="word">Letzter<br>Becher</span></div></figure>
+  <figure class="tile tint"><div class="small"><img src="../img/logo.svg" width="48" height="48" alt="Favicon 48 Pixel"><img src="../img/logo.svg" width="32" height="32" alt="Favicon 32 Pixel"><img src="../img/logo.svg" width="24" height="24" alt="Favicon 24 Pixel"></div></figure>
+</div></section>
+
+<section class="tint"><h2>Entwürfe</h2><div class="grid concepts">
+  <figure class="tile beer chosen" style="--fill:var(--schaum)"><div class="draw"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#mark"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#mark"/></svg></div><figcaption><strong>Gewählt: Rack.</strong> Zwei getroffene Becher, einer steht noch.</figcaption></figure>
+  <figure class="tile" style="background:var(--schaum)"><div class="draw"><span class="word">Letzter<br>Becher</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#lb"/></svg></div><figcaption><strong>Wortmarke.</strong> Trägt allein, weil die Punzen selbst wie Becher wirken.</figcaption></figure>
+  <figure class="tile" style="background:var(--schaum)"><div class="draw"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#tree"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#tree"/></svg></div><figcaption><strong>Leitung.</strong> Der Turnierbaum mündet in einen Becher, klein wird er eng.</figcaption></figure>
+  <figure class="tile" style="background:var(--schaum)"><div class="draw"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#cup"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#cup"/></svg></div><figcaption><strong>Schaum.</strong> Sofort Bier, aber klein sieht er nach Popcorn aus.</figcaption></figure>
+</div></section>
+
+<section><h2>Farben</h2><div class="colors">
+  <div class="beer"><b>Helles</b><span>#FFC93C<br>Grundfläche</span></div>
+  <div class="tint" style="background:var(--schaum);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--malz) 12%,transparent)"><b>Schaum</b><span>#FFFCF3<br>Inhalte</span></div>
+  <div class="malt"><b>Malz</b><span>#341A05<br>Text, Knöpfe, „jetzt“</span></div>
+  <div class="narrow" style="background:var(--bernstein);color:var(--schaum)"><b>Bernstein</b><span>#A65A05 · Leitungen</span></div>
+  <div class="narrow" style="background:var(--hopfen);color:var(--schaum)"><b>Hopfen</b><span>#1E6B37 · live, an</span></div>
+</div></section>
+
+<section><h2>Schrift</h2><div class="grid type">
+  <div class="tile beer"><p class="word specimen">Tisch 2</p><p><strong>Unbounded</strong> 800–900 für Überschriften, Tischnummern und Spielstände. Runde Formen wie Becher von oben.</p></div>
+  <div class="tile tint"><p class="specimen text">14 Min.</p><p><strong>Figtree</strong> 500–700 für alles andere. Ruhig und auch klein gut lesbar.</p></div>
+</div></section>
+
+<section class="tint"><h2>Im Einsatz</h2><div class="grid mock">
+  <div class="beer browser"><svg class="foam" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H400V26C372 50 344 50 312 30S250 14 214 38S140 60 104 36S36 22 0 44Z"/></svg>
+    <div><p class="word">Letzter Becher</p><span class="cta">Turnier starten</span></div>
+    <svg class="rack" viewBox="0 0 4 3.6" aria-hidden="true"><g fill="var(--malz)" opacity=".13"><circle cx=".5" cy=".5" r=".36"/><circle cx="1.5" cy=".5" r=".36"/><circle cx="1" cy="1.37" r=".36"/><circle cx="2" cy="1.37" r=".36"/><circle cx="1.5" cy="2.23" r=".36"/><circle cx="2.5" cy="2.23" r=".36"/></g>
+      <g fill="var(--helles)" stroke="var(--schaum)" stroke-width=".12"><circle cx="2.5" cy=".5" r=".38"/><circle cx="3.5" cy=".5" r=".38"/><circle cx="3" cy="1.37" r=".38"/><circle cx="2" cy="3.1" r=".38"/></g></svg></div>
+  <div class="card malt" style="--fill:var(--helles)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#mark"/></svg><span class="word">Letzter Becher</span></div>
+  <div class="card" style="background:var(--schaum)"><span class="word">Nächste Runde?</span><span>muckiseftle.github.io/bier_pong</span></div>
+  <div class="circle"><div class="social beer" style="--fill:var(--schaum)"><svg viewBox="0 0 24 24" role="img" aria-label="Profilbild"><use href="#mark"/></svg></div></div>
+</div></section>
+
+<section><h2>Bitte nicht</h2><ul class="dont"><li>Rot, denn rote Becher hat jeder.</li><li>Erklären, was ein Knopf schon sagt.</li><li>Das Rack drehen: Der volle Becher steht immer unten.</li></ul></section>
+<footer><a href="../">Zur App</a><a href="https://github.com/muckiseftle/bier_pong/blob/main/brand/BRAND.md">Ausführliche Fassung</a></footer>
+</body>
+</html>

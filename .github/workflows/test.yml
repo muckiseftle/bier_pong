@@ -15,7 +15,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm test
       - run: npm install && npx playwright install --with-deps chromium
-      - run: sudo apt-get install -y mosquitto && (mosquitto -c tests/mosquitto.conf -d) && sleep 1
+      - run: sudo apt-get install -y mosquitto && sudo cp tests/mosquitto.conf /etc/mosquitto/conf.d/ && sudo systemctl restart mosquitto
       - name: Turnierabend über einen lokalen Broker
         run: npm run e2e
         env: { BROKERS: 'ws://localhost:9001' }

@@ -7,7 +7,7 @@ export default {
   brokers: [
     { url: 'wss://broker.hivemq.com:8884/mqtt' },
     { url: 'wss://broker.emqx.io:8084/mqtt' },
-    { url: 'wss://test.mosquitto.org:8081/mqtt' },
+    { url: 'wss://mqtt.eclipseprojects.io:443/mqtt' },
   ],
 
   // Push aufs gesperrte Handy läuft über einen ntfy-Server.

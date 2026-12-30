@@ -3,51 +3,62 @@ import { html, useState, Dialog, Rack, rackSpots, CupShape, clock, since, useNow
 import * as E from '../engine.js';
 import { oops, play } from '../notify.js';
 
-// Der Tisch von oben. Getroffene Becher antippen, mehr müssen die Teams nicht tun.
+// Der Tisch von oben, für alle, die live mitzählen wollen. Umgestellt wird mit einem Tipp:
+// Die übrigen Becher rücken zur passenden Aufstellung zusammen.
 export function Table({ room, m, me }) {
   const s = room.state;
   const [guess, setGuess] = useState({});
   const [bottom, top] = me === m.b ? ['b', 'a'] : ['a', 'b'];
-  const { rows, height, spots } = rackSpots(s.cfg.cups);
-  const gone = (side, i) => guess[side + i] ?? !!((side === 'a' ? m.xa : m.xb) & (1 << i));
+  const wide = rackSpots(s.cfg.cups); const forms = { a: E.formation(s, m, 'a'), b: E.formation(s, m, 'b') };
+  const key = (side, i) => `${side}${forms[side].cups}-${i}`;
+  const gone = (side, i) => guess[key(side, i)] ?? !!(forms[side].gone & (1 << i));
   const tap = async (side, i) => {
-    const k = side + i; const next = !gone(side, i);
+    const k = key(side, i); const next = !gone(side, i);
     setGuess((g) => ({ ...g, [k]: next }));
     if (next) { play('plop'); navigator.vibrate?.(30); }
     try { await room.send('cup', { match: m.id, side, i, gone: next }); } catch (e) { oops(e); }
     setGuess((g) => { const { [k]: _, ...rest } = g; return rest; });
   };
-  const left = (side) => spots.filter((_, i) => !gone(side, i)).length;
-  const total = height * 2 + 1.1;
-  const rack = (side, isTop) => html`<g transform=${isTop ? 'translate(0 .15)' : `rotate(180 ${rows / 2} ${total / 2}) translate(0 .15)`}>
-    ${spots.map((p, i) => html`<g key=${side + i} class="tap" role="button" tabindex="0" aria-pressed=${gone(side, i)} aria-label=${`Becher ${i + 1} von ${E.teamName(s, m[side])}`}
+  const left = (side) => Array.from({ length: forms[side].cups }, (_, i) => gone(side, i)).filter((x) => !x).length;
+  const total = wide.height * 2 + 1.1; const { rows } = wide;
+  const rack = (side, isTop) => { const f = rackSpots(forms[side].cups); const dx = (rows - f.rows) / 2; return html`<g transform=${isTop ? 'translate(0 .15)' : `rotate(180 ${rows / 2} ${total / 2}) translate(0 .15)`}>
+    ${f.spots.map((q, i) => { const p = { x: q.x + dx, y: q.y }; return html`<g key=${key(side, i)} class="tap" role="button" tabindex="0" aria-pressed=${gone(side, i)} aria-label=${`Becher ${i + 1} von ${E.teamName(s, m[side])}`}
       onClick=${() => tap(side, i)} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), tap(side, i))}>
-      <circle cx=${p.x} cy=${p.y} r=".5" fill="transparent"/><${CupShape} ...${p} gone=${gone(side, i)}/></g>`)}</g>`;
-  const line = (side) => html`<div class="table-team"><span>${side === (me === m.b ? 'b' : 'a') && me ? 'Wir' : E.teamName(s, m[side])}</span><b>${left(side)}</b></div>`;
+      <circle cx=${p.x} cy=${p.y} r=".5" fill="transparent"/><${CupShape} ...${p} gone=${gone(side, i)}/></g>`; })}</g>`; };
+  const line = (side) => html`<div class="table-team"><span>${m[side] === me ? 'Wir' : E.teamName(s, m[side])}</span>${forms[side].gone > 0 && left(side) > 0 && html`<button class="link" onClick=${() => room.send('rerack', { match: m.id, side }).catch(oops)}>Umstellen</button>`}<b>${left(side)}</b></div>`;
   return html`<div class="table" style=${{ '--ratio': rows / total }}>${line(top)}
     <svg viewBox=${`0 0 ${rows} ${total}`} role="group" aria-label="Tisch von oben"><path d=${`M.2 ${total / 2}H${rows - 0.2}`}/>${rack(top, true)}${rack(bottom, false)}</svg>${line(bottom)}</div>`;
 }
 
+// Der Stand als zwei große Zahlen, wenn die Kamera oder das andere Team zählt.
+export function Score({ s, m, me }) {
+  const sides = me === m.b ? ['b', 'a'] : ['a', 'b'];
+  return html`<div class="score">${sides.map((side) => html`<div><b>${E.cupsLeft(s, m, side)}</b><span>${m[side] === me ? 'Wir' : E.teamName(s, m[side])}</span></div>`)}</div>`;
+}
+
 // Zwei Tipps: Wer hat gewonnen, wie viele Becher standen noch.
-export function WinnerPick({ s, m, me, onDone }) {
+export function WinnerPick({ s, m, me, onDone, onBack }) {
   const [winner, pick] = useState(null);
   const name = (t) => (t === me ? 'Wir' : E.teamName(s, t));
-  if (!winner) return html`<div class="pick"><p>Wer hat gewonnen?</p><div class="two">${(me === m.b ? [m.b, m.a] : [m.a, m.b]).map((t) => html`<button class="btn soft" onClick=${() => pick(t)}>${name(t)}</button>`)}</div></div>`;
-  return html`<div class="pick"><p>Becher übrig?</p><div class="cups-pick">${Array.from({ length: s.cfg.cups }, (_, i) => html`<button onClick=${() => onDone(winner, i + 1)}>${i + 1}</button>`)}</div></div>`;
+  if (!winner) return html`<div class="pick"><h2>Wer hat gewonnen?</h2><div class="two">${(me === m.b ? [m.b, m.a] : [m.a, m.b]).map((t) => html`<button class="btn soft" onClick=${() => pick(t)}>${name(t)}</button>`)}</div>${onBack && html`<button class="link" onClick=${onBack}>Wir spielen noch</button>`}</div>`;
+  const known = E.counted(m) ? E.cupsLeft(s, m, winner === m.a ? 'a' : 'b') : 0;
+  return html`<div class="pick"><h2>Wie viele Becher standen noch?</h2><p>${winner === me ? 'Zählt eure eigenen Becher.' : `Zählt die Becher von ${E.teamName(s, winner)}.`}</p>
+    <div class="cups-pick">${Array.from({ length: s.cfg.cups }, (_, i) => html`<button class=${known === i + 1 ? 'known' : ''} onClick=${() => onDone(winner, i + 1)}>${i + 1}</button>`)}</div><button class="link" onClick=${() => pick(null)}>Zurück</button></div>`;
 }
 
 // Nur wenn etwas Besonderes ansteht, bekommt ein Tisch eine Zeile Text.
 export function Note({ s, m, now }) {
   useNow();
-  if (m.disputed) return 'Strittig';
+  if (m.disputed) return 'Strittig, der Host entscheidet';
   if (m.status === 'report') return `Zählt in ${since(m.report.at + E.REPORT_GRACE - now())}`;
-  if (m.over) return `Zählt in ${since(m.over + E.overGrace(s) - now())}`;
+  if (m.over) return `Zählt in ${since(m.over + E.overGrace(s, m) - now())}`;
+  if (E.cameraAt(s, m.table)?.view === 'blind') return 'Kamera sieht gerade nichts';
   return m.status === 'called' ? 'Aufgerufen' : '';
 }
 
 export function TableCard({ room, m, onPick, racks }) {
-  const s = room.state;
-  const row = (side) => html`<span class="tc-team">${racks && html`<${Rack} cups=${s.cfg.cups} gone=${side === 'a' ? m.xa : m.xb}/>`}<strong>${E.teamName(s, m[side])}</strong><b>${E.cupsLeft(s, m, side)}</b></span>`;
+  const s = room.state; const known = E.counted(m);
+  const row = (side) => { const f = E.formation(s, m, side); return html`<span class="tc-team">${racks && known && html`<${Rack} cups=${f.cups} gone=${f.gone} width=${rackSpots(s.cfg.cups).rows}/>`}<strong>${E.teamName(s, m[side])}</strong>${known && html`<b>${E.cupsLeft(s, m, side)}</b>`}</span>`; };
   const inner = html`<span class="tc-no"><i class="sr">Tisch </i>${m.table}</span><span class="tc-body">${row('a')}${row('b')}<small><${Note} s=${s} m=${m} now=${() => room.now()}/></small></span>`;
   const cls = `table-card ${m.status} ${m.disputed ? 'disputed' : ''}`;
   return onPick ? html`<button class=${cls} onClick=${() => onPick(m.id)}>${inner}</button>` : html`<article class=${cls}>${inner}</article>`;

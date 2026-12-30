@@ -86,6 +86,25 @@ export function snap(img, cups, H0, reach = 1) {
   }
   return best;
 }
+// Finger treffen ungenau. Deshalb rund um die drei getippten Stellen viele Lagen
+// grob durchprobieren und nur die besten fein einrasten.
+export function locate(img, cups, corners) {
+  const list = spots(cups); const base = fromCorners(cups, corners); const size = Math.hypot(base[1], base[4]);
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1;
+  const tries = [];
+  for (let i = 0; i < 1800; i++) {
+    const far = i ? size * (0.25 + 0.55 * (i / 1800)) : 0;
+    const H = fromCorners(cups, corners.map(([x, y]) => [x + rnd() * far, y + rnd() * far]));
+    tries.push([outline(img, H, list, 60), H]);
+  }
+  tries.sort((a, b) => b[0] - a[0]);
+  let best = null;
+  for (const [, H] of [tries.find((x) => x[1][2] === base[2] && x[1][5] === base[5]), ...tries.slice(0, 7)].filter(Boolean)) {
+    const a = settle(img, cups, H, 0.6); if (!best || a.fit > best.fit) best = a;
+  }
+  for (const H of [best.H, base]) { const a = snap(img, cups, H); if (a.fit > best.fit) best = a; }
+  return best;
+}
 // Kein Becher steht genau im Raster: jeden einzeln auf seinen Rand schieben.
 function nudge(img, H, [u, v]) {
   let best = [u, v, -1];
@@ -167,7 +186,7 @@ export class Counter {
   setup(img, from) {
     const place = {}; const mid = {}; const ground = {}; let fit = 1;
     for (const s of SIDES) {
-      const a = snap(img, this.cups, from?.[s] ?? fromCorners(this.cups, this.corners[s]), from ? 1.6 : 1);
+      const a = from ? snap(img, this.cups, from[s], 1.6) : locate(img, this.cups, this.corners[s]);
       place[s] = a.H; fit = Math.min(fit, a.fit); ground[s] = sample(img, a.H); mid[s] = mean(ground[s]);
     }
     const yes = []; const no = []; const full = {}; for (const s of SIDES) full[s] = spots(this.cups).map((p) => nudge(img, place[s], p));
@@ -192,6 +211,14 @@ export class Counter {
     // tilt: Wie weit schaut die Kamera von oben auf die Becher? Unter 0,2 schieben sich die Ränder ineinander.
     const tilt = Math.min(...SIDES.map((s) => { const H = place[s]; const [a, b] = [Math.hypot(H[0], H[3]), Math.hypot(H[1], H[4])]; return Math.abs(H[0] * H[4] - H[1] * H[3]) / Math.max(a, b) ** 2; }));
     return { fit, gap: this.gap, tilt, size: Math.min(...SIDES.map((s) => Math.hypot(place[s][1], place[s][4]))) };
+  }
+
+  // Stehen vor dem nächsten Spiel wieder alle Becher an ihrem Platz?
+  full(img, home) {
+    return SIDES.every((s) => {
+      const mid = mean(sample(img, home[s]));
+      return spots(this.cups).filter(([u, v]) => WIDE.some(([a, b]) => this.score(look(img, home[s], u + a, v + b, mid)) > this.line)).length >= this.cups - (this.cups > 6 ? 1 : 0);
+    });
   }
 
   // Jeder bestätigte Treffer zeigt, wie ein freier Platz an diesem Tisch wirklich aussieht.

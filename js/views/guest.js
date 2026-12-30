@@ -1,48 +1,11 @@
-import { html, useState, useEffect, useRef, useMemo, Big, Header, More, Dialog, Qr, Confetti, useRoom, useNow, until, clock, since, plural, share, joinUrl } from '../ui.js';
+import { html, useState, useEffect, useRef, useMemo, Big, Header, Icon, More, Dialog, Confetti, useRoom, useNow, until, since } from '../ui.js';
 import * as E from '../engine.js';
-import { suggestName } from '../names.js';
 import { load, save, myIdentity } from '../storage.js';
 import { exportIdentity } from '../crypto.js';
 import { Bracket } from '../bracket.js';
-import { Table, WinnerPick, TableCard, MatchDialog, Groups, Feed, Rules, Podium, Awards } from './game.js';
-import { oops, toast, watchFeed, enablePush, pushState, followTeam, needsInstall, canNotify, permission, keepAwake, play } from '../notify.js';
-
-// ---------------------------------------------------------------- Beitreten: Name, ein Tipp, fertig
-
-function Join({ room, invited, afterJoin }) {
-  const s = room.state;
-  const [me, setMe] = useState(load('name', ''));
-  const [pick, setPick] = useState(invited && s.teams[invited] ? invited : 'new');
-  const [name, setName] = useState(() => suggestName(s));
-  const [busy, setBusy] = useState(false);
-  const input = useRef();
-  const open = s.order.map((id) => s.teams[id]).filter((t) => t.members.length < s.cfg.size);
-  useEffect(() => { if (pick !== 'new' && pick !== 'solo' && !s.teams[pick]) setPick('new'); }, [s]);
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!me.trim()) { input.current.focus(); return; }
-    save('name', me.trim());
-    // Die Frage nach Mitteilungen muss direkt am Tipp hängen, sonst blockt der Browser sie.
-    const asked = canNotify() && permission() === 'default' ? Notification.requestPermission().catch(() => {}) : null;
-    setBusy(true);
-    try {
-      await room.send(...(pick === 'new' ? ['team', { name, me }] : pick === 'solo' ? ['solo', { me }] : ['join', { team: pick, me }]));
-      play('plop');
-      await asked;
-      afterJoin();
-    } catch (err) { oops(err); setBusy(false); }
-  };
-  if (s.locked) return html`<section class="status"><${Big}>Anmeldung zu<//><p>Gleich geht es los.</p></section>`;
-  const row = (id, title, extra) => html`<label key=${id} class=${pick === id ? 'on' : ''}><input type="radio" name="team" checked=${pick === id} onChange=${() => setPick(id)}/>${title}${extra}</label>`;
-  return html`<form class="form join" onSubmit=${submit}><${Big}>${s.name}<//>
-    <input class="big-input" ref=${input} required aria-label="Dein Name" value=${me} maxlength=${E.LIMITS.memberName} autocomplete="given-name" enterkeyhint="go" placeholder="Dein Name" onInput=${(e) => setMe(e.target.value)}/>
-    <fieldset class="teams-pick"><legend class="sr">Team</legend>
-      ${row('new', html`<strong>Neues Team</strong>`, pick === 'new' && html`<span class="new-name"><input aria-label="Teamname" value=${name} maxlength=${E.LIMITS.teamName} onInput=${(e) => setName(e.target.value)} onFocus=${(e) => e.target.select()}/>
-        <button type="button" class="dice" aria-label="Anderen Namen vorschlagen" onClick=${() => setName(suggestName(s, name))}><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${[[6, 6], [18, 6], [12, 12], [6, 18], [18, 18]].map(([x, y]) => html`<circle cx=${x} cy=${y} r="2.8"/>`)}</svg></button></span>`)}
-      ${open.map((t) => row(t.id, html`<strong>${t.name}</strong>`, html`<small>${t.members.map((m) => m.name).join(', ')}</small>`))}
-      ${row('solo', html`<strong>Zulosen</strong>`)}</fieldset>
-    <button class="btn big sticky" disabled=${busy}>Mitmachen</button></form>`;
-}
+import { Join, Lobby, Squads } from './join.js';
+import { Table, Score, WinnerPick, TableCard, MatchDialog, Groups, Feed, Rules, Podium, Awards } from './game.js';
+import { oops, toast, watchFeed, enablePush, pushState, followTeam, needsInstall, canNotify, permission, keepAwake } from '../notify.js';
 
 // ---------------------------------------------------------------- Mitteilungen: ein Knopf, der nach dem Einschalten verschwindet
 
@@ -62,25 +25,32 @@ function PushButton({ room, team }) {
     history.replaceState(null, '', `#/t/${room.code}?ich=${exportIdentity(await myIdentity())}`);
     setHelp(true);
   };
-  return html`<button class="btn soft" disabled=${busy} onClick=${needsInstall() ? install : () => turnOn(true)}>Mitteilungen einschalten</button>
+  return html`<button class="option" disabled=${busy} onClick=${needsInstall() ? install : () => turnOn(true)}><span class="opt-ico"><${Icon} name="bell"/></span><span class="opt-text"><strong>Mitteilungen einschalten</strong><small>Dein Handy meldet sich, wenn ihr dran seid.</small></span></button>
     ${help && html`<${Dialog} title="Einmal kurz" onClose=${() => { history.replaceState(null, '', `#/t/${room.code}`); setHelp(false); }}><ol class="steps"><li>In Safari auf „Teilen“ tippen</li><li>„Zum Home-Bildschirm“ wählen</li><li>App dort öffnen</li></ol><p>Danach klingelt das iPhone auch gesperrt. Euer Team bleibt erhalten.</p><//>`}`;
 }
 
 // ---------------------------------------------------------------- Eine Antwort auf „Was ist mit uns?“
 
+// Am Tisch muss niemand tippen. Am Ende trägt eine Person ein, wer gewonnen hat.
 function Playing({ room, m, team }) {
   const s = room.state; const now = () => room.now(); useNow();
-  const foe = m.a === team ? m.b : m.a; const [manual, setManual] = useState(false);
+  const foe = m.a === team ? m.b : m.a; const [ask, setAsk] = useState(false); const [count, setCount] = useState(load('count', false));
   const act = (type, data) => room.send(type, { match: m.id, ...data }).catch(oops);
   useEffect(() => { keepAwake(true); return () => keepAwake(false); }, []);
-  const said = m.status === 'report';
+  const said = m.status === 'report'; const cam = E.cameraAt(s, m.table); const self = s.cfg.selfReport;
   const winner = said ? m.report.winner : m.over ? (E.cupsLeft(s, m, 'a') === 0 ? m.b : m.a) : null;
-  const ends = said ? m.report.at + E.REPORT_GRACE : m.over + E.overGrace(s);
-  return html`<section class="play" aria-live="polite"><div class="play-head"><${Big} line>Tisch ${m.table}<//><p>gegen <strong>${E.teamName(s, foe)}</strong></p></div>
-    ${winner ? html`<div class="decide"><h2>${winner === team ? 'Ihr gewinnt!' : `${E.teamName(s, winner)} gewinnt`}</h2><p>Zählt in ${since(ends - now())}</p>
+  const ends = said ? m.report.at + E.REPORT_GRACE : m.over + E.overGrace(s, m);
+  const table = count && self && !said; const toggle = () => { save('count', !count); setCount(!count); };
+  const side = cam && (E.leftSide(s, m) === 'a') === (m.a === team) ? 'links' : 'rechts';
+  return html`<section class=${`play ${table ? 'with-table' : ''}`} aria-live="polite"><div class="play-head"><${Big} line>Tisch ${m.table}<//><p>gegen <strong>${E.teamName(s, foe)}</strong></p></div>
+    ${winner ? html`<div class="decide"><h2>${winner === team ? 'Ihr gewinnt!' : `${E.teamName(s, winner)} gewinnt`}</h2><p>Zählt in ${since(ends - now())}. Stimmt alles, musst du nichts tun.</p>
         ${said ? m.report.by !== team && html`<button class="btn soft" onClick=${() => act('dispute')}>Stimmt nicht</button>` : html`<button class="btn soft" onClick=${() => act('close')}>Sofort werten</button>`}</div>`
-    : m.disputed ? html`<p class="hint">Der Host entscheidet.</p>` : !m.xa && !m.xb && s.cfg.selfReport && html`<p class="hint">${m[m.first] === team ? 'Ihr beginnt.' : 'Die anderen beginnen.'} Getroffene Becher antippen.</p>`}
-    ${!said && s.cfg.selfReport && html`<${Table} room=${room} m=${m} me=${team}/>${!winner && (manual ? html`<${WinnerPick} s=${s} m=${m} me=${team} onDone=${(w, left) => act('report', { winner: w, left })}/>` : html`<button class="link" onClick=${() => setManual(true)}>Ergebnis eintragen</button>`)}`}</section>`;
+    : m.disputed ? html`<p class="hint">Ihr seid euch nicht einig. Der Host entscheidet.</p>`
+    : !ask && html`<p class="hint">${m[m.first] === team ? 'Ihr werft zuerst.' : 'Die anderen werfen zuerst.'} ${cam ? `Die Kamera zählt mit, eure Becher stehen im Bild ${side}.` : self ? 'Spielt einfach los. Danach trägt eine Person das Ergebnis ein.' : 'Das Ergebnis trägt der Host ein.'}</p>`}
+    ${!table && (cam || E.counted(m)) && html`<${Score} s=${s} m=${m} me=${team}/>`}
+    ${table && html`<${Table} room=${room} m=${m} me=${team}/>`}
+    ${self && !said && !winner && (ask ? html`<${WinnerPick} s=${s} m=${m} me=${team} onBack=${() => setAsk(false)} onDone=${(w, left) => act('report', { winner: w, left })}/>` : html`<button class="btn big gold" onClick=${() => setAsk(true)}>Spiel ist aus</button>`)}
+    ${self && !said && !ask && html`<div class="play-more"><button class="link" onClick=${toggle}>${count ? 'Becher ausblenden' : cam ? 'Stand korrigieren' : 'Becher live mitzählen'}</button>${cam && html`<button class="link" onClick=${() => act('swap')}>Seiten tauschen</button>`}</div>`}</section>`;
 }
 
 function Status({ room, team, fc }) {
@@ -95,16 +65,6 @@ function Status({ room, team, fc }) {
   if (st.kind === 'groupsDone') return html`<section class="status"><${Big}>Kurz warten<//><p>Die anderen Gruppen spielen noch.</p></section>`;
   if (st.kind === 'out') return html`<section class="status"><${Big}>${st.withdrawn ? 'Ausgestiegen' : !st.place ? 'Ausgeschieden' : st.place > 4 ? 'Top ' + Math.min(s.order.length, (st.place - 1) * 2) : `Platz ${st.place}`}<//></section>`;
   return null;
-}
-
-function Lobby({ room, team, solo }) {
-  const s = room.state; const t = team && s.teams[team]; const [invite, setInvite] = useState(false); useNow();
-  const start = s.autoStart ? html`<p>Start in ${since(s.autoStart - room.now())}</p>` : html`<p>${plural(s.order.length, 'Team', 'Teams')} dabei</p>`;
-  if (solo) return html`<section class="status"><${Big}>Du wirst zugelost<//>${start}<button class="link" onClick=${() => room.send('leave').catch(oops)}>Doch selbst wählen</button></section>`;
-  const free = s.cfg.size - t.members.length;
-  return html`<section class="status"><${Big} class="team-name">${t.name}<//>${start}
-      <ul class="chips">${t.members.map((m) => html`<li key=${m.id}>${m.name}</li>`)}${free > 0 && html`<li class="add"><button onClick=${() => setInvite(true)}>+ Einladen</button></li>`}</ul></section>
-    ${invite && html`<${Dialog} title=${t.name} onClose=${() => setInvite(false)}><${Qr} text=${joinUrl(room.code, team)} label="QR-Code zum Beitritt ins Team"/><button class="btn" onClick=${() => share(t.name, joinUrl(room.code, team), () => toast({ title: 'Link kopiert' }))}>Link teilen</button><//>`}`;
 }
 
 function TeamEdit({ room, team, done }) {
@@ -131,13 +91,14 @@ export function Guest({ room, query }) {
   if (!s) return html`<${Header} title="" room=${room}/><main class="page"><section class="status"><${Big}>${room.missing ? 'Nicht gefunden' : 'Verbinde …'}<//>${room.missing && html`<p>Stimmt der Code ${room.code}? Hat der Host die Seite offen?</p><a class="btn" href="#/">Zurück</a>`}</section></main>`;
   const solo = s.solo.some((p) => p.id === room.me); const lobby = s.phase === 'lobby'; const joined = team || solo;
   const busy = team ? [] : Object.values(s.matches).filter(E.isBusy).sort((a, b) => a.table - b.table);
-  return html`<${Header} title=${lobby && !joined ? '' : s.name} room=${room}/><main class="page">
-    ${lobby ? (joined ? html`<${Lobby} room=${room} team=${team} solo=${solo}/>` : html`<${Join} room=${room} invited=${query.get('team')} afterJoin=${() => bump((n) => n + 1)}/>`) : team && html`<${Status} room=${room} team=${team} fc=${fc}/>`}
-    ${team && s.phase !== 'done' && !mine && html`<${PushButton} room=${room} team=${team}/>`}
+  return html`<${Header} title=${s.name} room=${room}/><main class="page">
+    ${lobby ? (joined ? html`<${Lobby} room=${room} team=${team} solo=${solo}>${team && html`<${PushButton} room=${room} team=${team}/>`}<//>` : html`<${Join} room=${room} invited=${query.get('team')} onDone=${() => bump((n) => n + 1)}/>`)
+      : team ? html`<${Status} room=${room} team=${team} fc=${fc}/>` : s.phase !== 'done' && html`<p class="tip">Du schaust zu. Das Turnier läuft schon, neue Teams nimmt es nicht mehr auf.</p>`}
+    ${!lobby && team && s.phase !== 'done' && !mine && html`<${PushButton} room=${room} team=${team}/>`}
     ${s.phase === 'done' && html`<${Podium} s=${s}/><${Awards} s=${s}/>`}
-    ${busy.length > 0 && html`<div class="tables">${busy.map((m) => html`<${TableCard} key=${m.id} room=${room} m=${m}/>`)}</div>`}
-    ${s.rounds > 0 && html`<${Bracket} s=${s} mine=${team} forecast=${fc} onPick=${setPick}/>`}
-    ${s.groups.length > 0 && html`<${Groups} s=${s} mine=${team}/>`}
-    ${(joined || !lobby) && html`<${More} items=${[!lobby && { title: 'Meldungen', body: () => html`<${Feed} s=${s} mine=${team}/>` }, { title: 'Regeln', body: () => html`<${Rules} s=${s}/>` }, team && { title: 'Team', body: (done) => html`<${TeamEdit} room=${room} team=${team} done=${done}/>` }]}/>`}
+    ${busy.length > 0 && html`<section class="block"><h2>Jetzt an den Tischen</h2><div class="tables">${busy.map((m) => html`<${TableCard} key=${m.id} room=${room} m=${m}/>`)}</div></section>`}
+    ${s.rounds > 0 && html`<section class="block"><h2>Turnierbaum</h2><${Bracket} s=${s} mine=${team} forecast=${fc} onPick=${setPick}/></section>`}
+    ${s.groups.length > 0 && html`<section class="block"><h2>Gruppen</h2><p>Die ersten zwei kommen weiter.</p><${Groups} s=${s} mine=${team}/></section>`}
+    ${(joined || !lobby) && html`<${More} items=${[!lobby && { title: 'Meldungen', body: () => html`<${Feed} s=${s} mine=${team}/>` }, !lobby && { title: 'Teams', body: () => html`<${Squads} s=${s} mine=${team} me=${room.me}/>` }, { title: 'Regeln', body: () => html`<${Rules} s=${s}/>` }, team && { title: 'Mein Team', body: (done) => html`<${TeamEdit} room=${room} team=${team} done=${done}/>` }]}/>`}
     ${pick && html`<${MatchDialog} room=${room} id=${pick} forecast=${fc} onClose=${() => setPick(null)}/>`}</main>`;
 }

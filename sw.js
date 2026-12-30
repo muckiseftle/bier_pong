@@ -1,8 +1,8 @@
 // Service Worker: Push anzeigen und die Seite auch bei wackligem WLAN starten.
-const CACHE = 'letzter-becher-1';
+const CACHE = 'letzter-becher-2';
 const SHELL = ['./', 'config.js', 'css/app.css', 'manifest.webmanifest', 'img/logo.svg', 'img/icon-192.png',
-  'js/app.js', 'js/engine.js', 'js/crypto.js', 'js/net.js', 'js/storage.js', 'js/names.js', 'js/room.js', 'js/notify.js', 'js/ui.js', 'js/bracket.js',
-  'js/views/home.js', 'js/views/host.js', 'js/views/guest.js', 'js/views/tv.js', 'js/views/game.js',
+  'js/app.js', 'js/engine.js', 'js/crypto.js', 'js/net.js', 'js/storage.js', 'js/names.js', 'js/room.js', 'js/notify.js', 'js/ui.js', 'js/bracket.js', 'js/vision.js',
+  'js/views/home.js', 'js/views/host.js', 'js/views/guest.js', 'js/views/tv.js', 'js/views/game.js', 'js/views/join.js', 'js/views/kamera.js',
   'vendor/preact.js', 'vendor/mqtt.js', 'vendor/qrcode.js',
   'fonts/unbounded.woff2', 'fonts/figtree.woff2'];
 

@@ -1,7 +1,7 @@
 // Turnierbaum. Die Verbindungen sind Bierleitungen: Wer gewinnt, in dessen
 // Leitung fließt es zum nächsten Spiel.
 import { html, useRef, useEffect, useState, clock } from './ui.js';
-import { roundName, teamName, isBusy, cupsLeft, koRound } from './engine.js';
+import { roundName, teamName, isBusy, cupsLeft, counted, koRound } from './engine.js';
 
 const W = 210; const H = 76; const GX = 40; const GY = 28; const TOP = 48;
 
@@ -51,7 +51,7 @@ const pipe = (from, to) => {
 
 function Side({ s, m, side, mine }) {
   const id = m[side]; const done = m.status === 'done';
-  const score = done ? (m.wo ? (m.winner === id ? 'w.o.' : '') : m.winner === id ? m.left : 0) : isBusy(m) && m.status !== 'called' ? cupsLeft(s, m, side) : '';
+  const score = done ? (m.wo ? (m.winner === id ? 'w.o.' : '') : m.winner === id ? m.left : 0) : isBusy(m) && counted(m) ? cupsLeft(s, m, side) : '';
   return html`<div class=${`side ${done && m.winner === id ? 'won' : ''} ${done && m.winner !== id ? 'lost' : ''} ${id && id === mine ? 'mine' : ''}`}>
     <span>${id ? teamName(s, id) : html`<i class="sr">offen</i>`}</span><b>${score}</b></div>`;
 }

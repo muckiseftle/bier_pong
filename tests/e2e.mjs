@@ -39,7 +39,8 @@ try {
         if (document.querySelector('.decide')) return 0;
         const tap = (el) => { el?.dispatchEvent(new MouseEvent('click', { bubbles: true })); return el ? 1 : 0; };
         const by = (text) => [...document.querySelectorAll('.play button')].find((b) => b.textContent === text);
-        if (document.querySelector('.play h1').textContent !== 'Tisch 1') return tap(document.querySelector('.cups-pick button') ?? document.querySelector('.pick .btn') ?? by('Spiel ist aus'));
+        const head = document.querySelector('.play h1'); if (!head) return 0; // wechselt gerade die Ansicht
+        if (head.textContent !== 'Tisch 1') return tap(document.querySelector('.cups-pick button') ?? document.querySelector('.pick .btn') ?? by('Spiel ist aus'));
         if (!document.querySelector('.table')) return tap(by('Becher live mitzählen'));
         const cup = [...document.querySelectorAll('.table .tap')].slice(6).find((x) => x.getAttribute('aria-pressed') === 'false');
         return tap(cup);

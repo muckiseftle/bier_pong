@@ -23,6 +23,7 @@ export const normalizeCode = (s) => [...String(s ?? '').toUpperCase()].map((c) =
 export const isCode = (s) => s.length === CODE_LENGTH && [...s].every((c) => ALPHABET.includes(c));
 
 const sha = async (text) => hex(await crypto.subtle.digest('SHA-256', te.encode(text)));
+export const shortHash = async (text) => (await sha(text)).slice(0, 12);
 
 export async function openRoom(code) {
   const base = await crypto.subtle.importKey('raw', te.encode(code), 'PBKDF2', false, ['deriveBits']);

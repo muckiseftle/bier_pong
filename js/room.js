@@ -57,6 +57,22 @@ const ACTIONS = {
   rename: (s, who, a) => E.renameTeam(s, lead(s, who), a.name),
   kick: (s, who, a) => E.kick(s, lead(s, who), a.member),
   cup: (s, who, a, now) => { playing(s, who, a.match); if (!s.cfg.selfReport) throw new E.RuleError('Bei diesem Turnier trägt der Host die Ergebnisse ein.'); E.setCup(s, a.match, a.side, a.i, !!a.gone, now); },
+  rerack: (s, who, a, now) => { playing(s, who, a.match); E.rerack(s, a.match, a.side, now); },
+  swap: (s, who, a) => { const m = s.matches[a.match]; const cam = m && E.cameraAt(s, m.table); if (cam && (cam.id === who || playing(s, who, a.match))) cam.swap = cam.swap === m.id ? '' : m.id; },
+  // Die Kamera weist sich mit dem Schlüssel aus dem QR-Code des Hosts aus, danach mit ihrer Unterschrift.
+  cam: (s, who, a, now, host) => {
+    const table = Number(a.table);
+    if (!Number.isInteger(table) || table < 1 || table > E.LIMITS.tables) throw new E.RuleError('Diesen Tisch gibt es nicht.');
+    if (a.off) { if (E.cameraAt(s, table)?.id === who) E.setCamera(s, table, null); return; }
+    if (a.key !== host.camKey) throw new E.RuleError('Der Kamera-Zugang stimmt nicht. Scanne den QR-Code beim Host noch einmal.');
+    for (const [t, c] of Object.entries(s.cams ?? {})) if (c.id === who && Number(t) !== table) E.setCamera(s, t, null);
+    E.setCamera(s, table, { id: who, at: now, view: ['ok', 'wait', 'blind'].includes(a.view) ? a.view : 'wait' });
+  },
+  count: (s, who, a, now) => {
+    const m = s.matches[a.match];
+    if (!m || E.cameraAt(s, m.table)?.id !== who) throw new E.RuleError('Diese Kamera gehört nicht zu dem Tisch.');
+    E.setCount(s, a.match, { a: a.a, b: a.b }, now);
+  },
   close: (s, who, a, now) => { playing(s, who, a.match); E.closeGame(s, a.match, now); },
   report: (s, who, a, now) => E.report(s, a.match, { by: playing(s, who, a.match), winner: a.winner, left: a.left }, now),
   dispute: (s, who, a, now) => E.dispute(s, a.match, playing(s, who, a.match), now),
@@ -83,6 +99,7 @@ export class HostRoom extends Room {
     const room = new HostRoom(await C.openRoom(code), await myIdentity());
     room.hostKey = await C.importIdentity(keyText);
     room.keyText = keyText;
+    room.camKey = await C.shortHash(`kamera:${keyText}`);
     room.role = 'host';
     room.inst = C.randomId(6);
     room.acks = []; room.buckets = new Map(); room.active = false; room.handled = new Set();
@@ -145,7 +162,7 @@ export class HostRoom extends Room {
   }
 
   // Der Host kann selbst mitspielen und benutzt dafür dieselben Aktionen.
-  async send(type, data = {}) { return this.run((s, now) => ACTIONS[type](s, this.me, data, now)); }
+  async send(type, data = {}) { return this.run((s, now) => ACTIONS[type](s, this.me, data, now, this)); }
 
   allowed(from) {
     const now = Date.now();
@@ -167,7 +184,7 @@ export class HostRoom extends Room {
     if (a.type === 'push') { if (a.on) this.pushers[from] = 1; else delete this.pushers[from]; }
     else if (!Object.hasOwn(ACTIONS, a.type)) err = 'Das kennt der Host nicht. Lade die Seite neu.';
     else {
-      try { this.run((s, now) => ACTIONS[a.type](s, from, a, now)); } catch (e) {
+      try { this.run((s, now) => ACTIONS[a.type](s, from, a, now, this)); } catch (e) {
         if (!(e instanceof E.RuleError)) console.error(e);
         err = e instanceof E.RuleError ? e.message : 'Das hat nicht geklappt.';
       }

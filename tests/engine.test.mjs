@@ -265,3 +265,31 @@ test('Fernseher: jedes offene Spiel kommt in einem Abschnitt vor, nie mehr als a
     }
   }
 });
+
+test('Umstellen: Die Zahl bleibt, die Aufstellung schrumpft', () => {
+  const s = make(2, { cups: 10 }); E.start(s, 1); E.tick(s, 2); const m = s.matches['k0-0'];
+  assert.equal(E.counted(m), false);
+  for (const i of [0, 3, 7, 9]) E.setCup(s, m.id, 'b', i, true, 3);
+  E.rerack(s, m.id, 'b', 4);
+  assert.deepEqual(E.formation(s, m, 'b'), { cups: 6, gone: 0 }); assert.equal(E.cupsLeft(s, m, 'b'), 6); assert.equal(E.cupsLeft(s, m, 'a'), 10);
+  E.setCup(s, m.id, 'b', 5, true, 5); assert.equal(E.cupsLeft(s, m, 'b'), 5);
+  assert.throws(() => E.setCup(s, m.id, 'b', 6, true, 5), E.RuleError);
+  for (let i = 0; i < 5; i++) E.setCup(s, m.id, 'b', i, true, 6);
+  assert.ok(m.over); assert.equal(E.counted(m), true);
+});
+
+test('Kamera: zählt bis zum letzten Becher und lässt sich korrigieren', () => {
+  const s = make(2, { cups: 10 }); E.start(s, 1); E.tick(s, 2); const m = s.matches['k0-0'];
+  E.setCamera(s, m.table, { id: 'kamera', at: 1000 });
+  E.setCount(s, m.id, { a: 7, b: 4 }, 1000); assert.equal(m.status, 'live'); assert.equal(E.cupsLeft(s, m, 'a'), 7); assert.equal(E.cupsLeft(s, m, 'b'), 4);
+  E.setCount(s, m.id, { a: 7, b: 0 }, 2000); assert.equal(E.cupsLeft(s, m, 'b'), 0); assert.equal(m.over, 2000);
+  E.setCount(s, m.id, { a: 7, b: 1 }, 2500); assert.equal(m.over, 0);
+  E.setCount(s, m.id, { a: 7, b: 0 }, 3000);
+  E.tick(s, 3000 + 20000); assert.equal(m.status, 'live', 'mit Kamera bleibt Zeit zum Eingreifen');
+  E.tick(s, 3000 + 31000); assert.equal(m.status, 'done'); assert.equal(m.winner, m.a); assert.equal(m.left, 7);
+});
+
+test('Kamera ohne Lebenszeichen wird abgemeldet', () => {
+  const s = make(4, { tables: 2 }); E.start(s, 1); E.setCamera(s, 1, { id: 'x', at: 1000 });
+  E.tick(s, 2000); assert.ok(E.cameraAt(s, 1)); E.tick(s, 1000 + E.CAMERA_GONE + 1); assert.equal(E.cameraAt(s, 1), undefined);
+});

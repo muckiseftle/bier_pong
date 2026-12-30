@@ -184,7 +184,7 @@ export const minTeams = (cfg) => (cfg.mode === 'groups' ? 6 : 2);
 
 const blank = (id, stage, round, pos, extra) => ({
   id, stage, round, pos, a: null, b: null, srcA: null, srcB: null, status: 'wait', table: 0, first: 'a',
-  xa: 0, xb: 0, heads: false, over: 0, nudged: false, calledAt: 0, startedAt: 0, endedAt: 0, winner: null, left: 0,
+  xa: 0, xb: 0, ba: 0, bb: 0, heads: false, over: 0, nudged: false, calledAt: 0, startedAt: 0, endedAt: 0, winner: null, left: 0,
   report: null, disputed: false, wo: false, bye: false, ...extra,
 });
 
@@ -384,7 +384,8 @@ export function call(s, m, table, now) {
 // Fristen, nach denen das Turnier ohne Zutun weiterläuft.
 export const KICKOFF_AFTER = 120000; // Aufruf → Spiel gilt als begonnen
 export const REPORT_GRACE = 45000; // gemeldeter Sieg → zählt ohne Widerspruch
-export const overGrace = (s) => (s.cfg.rules.includes('redemption') ? 60000 : 12000); // letzter Becher → Wertung
+// Letzter Becher → Wertung. Zählt die Kamera, bleibt etwas mehr Zeit zum Eingreifen.
+export const overGrace = (s, m) => (s.cfg.rules.includes('redemption') ? 60000 : m && cameraAt(s, m.table) ? 30000 : 12000);
 
 // Läuft regelmäßig beim Host. Gibt true zurück, wenn sich etwas geändert hat.
 export function tick(s, now, names = []) {
@@ -396,13 +397,14 @@ export function tick(s, now, names = []) {
   }
   if (s.phase === 'done') return false;
   let changed = false;
+  for (const [table, cam] of Object.entries(s.cams ?? {})) if (now - cam.at > CAMERA_GONE) { delete s.cams[table]; changed = true; }
   for (const m of Object.values(s.matches)) {
     if (m.status === 'called' && now - m.calledAt > KICKOFF_AFTER) { kickOff(s, m.id, now); changed = true; }
     if (m.status === 'report' && now - m.report.at > REPORT_GRACE) { finish(s, m, m.report.winner, m.report.left, now); changed = true; }
-    if (m.status === 'live' && m.over && now - m.over > overGrace(s)) { closeGame(s, m.id, now); changed = true; }
+    if (m.status === 'live' && m.over && now - m.over > overGrace(s, m)) { closeGame(s, m.id, now); changed = true; }
     if (m.status === 'live' && !m.nudged && !m.over && now - m.calledAt > Math.max(gameLength(s) * 1.8, 15 * 60000)) {
       m.nudged = true; changed = true;
-      say(s, now, { kind: 'confirm', to: [m.a, m.b], match: m.id, title: 'Seid ihr schon fertig?', text: `Tippt an, wer an Tisch ${m.table} gewonnen hat. Dann geht es für alle weiter.`, push: true });
+      say(s, now, { kind: 'confirm', to: [m.a, m.b], match: m.id, title: 'Seid ihr schon fertig?', text: `Tragt ein, wer an Tisch ${m.table} gewonnen hat. Dann geht es für alle weiter.`, push: true });
     }
   }
   if (s.paused) return changed;
@@ -446,19 +448,61 @@ export function postpone(s, id, now) {
 }
 
 const bits = (x) => { let n = 0; for (let v = x; v; v &= v - 1) n++; return n; };
-export const cupsLeft = (s, m, side) => s.cfg.cups - bits(side === 'a' ? m.xa : m.xb);
 
-export function setCup(s, id, side, index, gone, now) {
+// xa/xb: getroffene Becher als Bitmaske. ba/bb: Größe der Aufstellung, seit zuletzt umgestellt wurde.
+const base = (s, m, side) => (side === 'a' ? m.ba : m.bb) || s.cfg.cups;
+export const formation = (s, m, side) => ({ cups: base(s, m, side), gone: side === 'a' ? m.xa : m.xb });
+export const cupsLeft = (s, m, side) => base(s, m, side) - bits(side === 'a' ? m.xa : m.xb);
+// Hat jemand mitgezählt? Sonst wäre ein Zwischenstand von 10 : 10 irreführend.
+export const counted = (m) => !!(m.xa || m.xb || m.ba || m.bb);
+
+const counting = (s, id, now) => {
   const m = active(s, id);
   if (m.status === 'called') kickOff(s, id, now);
   if (m.status !== 'live') fail('Das Ergebnis ist schon gemeldet.');
-  if (!Number.isInteger(index) || index < 0 || index >= s.cfg.cups || !['a', 'b'].includes(side)) fail('Diesen Becher gibt es nicht.');
-  const key = side === 'a' ? 'xa' : 'xb';
-  m[key] = gone ? m[key] | (1 << index) : m[key] & ~(1 << index);
-  // Steht auf einer Seite kein Becher mehr, wertet tick() das Spiel nach kurzer Frist selbst.
+  return m;
+};
+// Steht auf einer Seite kein Becher mehr, wertet tick() das Spiel nach kurzer Frist selbst.
+const check = (s, m, now) => {
   const [ca, cb] = [cupsLeft(s, m, 'a'), cupsLeft(s, m, 'b')];
   m.over = (ca === 0) !== (cb === 0) ? m.over || now : 0;
+};
+
+export function setCup(s, id, side, index, gone, now) {
+  const m = counting(s, id, now);
+  if (!['a', 'b'].includes(side) || !Number.isInteger(index) || index < 0 || index >= base(s, m, side)) fail('Diesen Becher gibt es nicht.');
+  m[`x${side}`] = gone ? m[`x${side}`] | (1 << index) : m[`x${side}`] & ~(1 << index);
+  check(s, m, now);
 }
+
+// Die übrigen Becher rücken zu einer neuen Aufstellung zusammen. Die Zahl bleibt.
+export function rerack(s, id, side, now) {
+  const m = counting(s, id, now);
+  if (!['a', 'b'].includes(side)) fail('Diese Seite gibt es nicht.');
+  const left = cupsLeft(s, m, side);
+  if (left) Object.assign(m, { [`b${side}`]: left, [`x${side}`]: 0 });
+}
+
+// Die Kamera kennt nur Anzahlen. Die Becher stehen danach in der passenden Aufstellung.
+export function setCount(s, id, count, now) {
+  const m = counting(s, id, now);
+  for (const side of ['a', 'b']) {
+    const n = clampInt(count[side], 0, s.cfg.cups, cupsLeft(s, m, side));
+    if (n !== cupsLeft(s, m, side)) Object.assign(m, { [`b${side}`]: n || 1, [`x${side}`]: n ? 0 : 1 });
+  }
+  check(s, m, now);
+}
+
+// ---------------------------------------------------------------- Kamera am Tisch
+
+export const CAMERA_GONE = 70000; // so lange ohne Lebenszeichen, dann gilt sie als aus
+export const cameraAt = (s, table) => (s.cams ?? {})[table];
+export function setCamera(s, table, cam) {
+  s.cams ??= {};
+  if (cam) s.cams[table] = { ...s.cams[table], ...cam }; else delete s.cams[table];
+}
+// Welches Team steht im Kamerabild links?
+export const leftSide = (s, m) => (cameraAt(s, m.table)?.swap === m.id ? 'b' : 'a');
 
 export function closeGame(s, id, now) {
   const m = active(s, id);
@@ -517,7 +561,7 @@ export function withdraw(s, teamId, now) {
   }
 }
 
-const openAgain = { status: 'ready', table: 0, calledAt: 0, startedAt: 0, endedAt: 0, winner: null, left: 0, wo: false, heads: false, over: 0, nudged: false, report: null, disputed: false, xa: 0, xb: 0 };
+const openAgain = { status: 'ready', table: 0, calledAt: 0, startedAt: 0, endedAt: 0, winner: null, left: 0, wo: false, heads: false, over: 0, nudged: false, report: null, disputed: false, xa: 0, xb: 0, ba: 0, bb: 0 };
 
 export function canUndo(s, m) {
   if (m.status !== 'done' || m.bye) return false;
